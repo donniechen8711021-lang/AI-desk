@@ -1,1 +1,50 @@
-
+yaml
+name: 更新資料
+on:
+  schedule:
+    - cron: "30 11 * * 1-5"
+    - cron: "10 22 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      add_code:
+        description: "新增持股代號(例:2317),留空表示不新增"
+        required: false
+        default: ""
+      add_name:
+        description: "新增持股名稱(例:鴻海)"
+        required: false
+        default: ""
+      add_financial:
+        description: "金融股?(河流圖改以股價淨值比為主)"
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency: update-data
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 新增持股(若有填寫)
+        if: ${{ inputs.add_code != '' }}
+        env:
+          ADD_CODE: ${{ inputs.add_code }}
+          ADD_NAME: ${{ inputs.add_name }}
+          ADD_FIN: ${{ inputs.add_financial }}
+        run: python tools/add_stock.py
+      - name: 測試資料來源
+        run: python update_data.py --check || true
+      - name: 抓取資料
+        run: python update_data.py
+      - name: 提交變更
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/data.json stocks.json
+          git diff --cached --quiet || git commit -m "update $(date -u +%FT%TZ)"
+          git push

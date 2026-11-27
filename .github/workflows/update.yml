@@ -1,4 +1,3 @@
-yaml
 name: 更新資料
 on:
   schedule:
